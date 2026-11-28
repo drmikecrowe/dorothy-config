@@ -34,7 +34,6 @@ SETUP_UTILS=(
 	starship
 	nu
 	zoxide
-	fzf
 	jq
 	tealdeer
 	httpie
@@ -46,9 +45,6 @@ SETUP_UTILS=(
 	aria2
 	rsync
 	gh
-	glab
-	git-lfs
-	difftastic
 	deno
 	uv
 	vim
@@ -63,14 +59,12 @@ SETUP_UTILS=(
 	flatpak
 	prettier
 	shfmt
-	shellcheck
 	tree
 	trash
 	tokei
 	vhs
 	asciinema
 	yt-dlp
-	chezmoi
 	topgrade
 )
 
@@ -218,25 +212,19 @@ AUR_INSTALL=(
 	sysz
 	jwt-cli
 	taplo-cli
-	rclone
 	ngrok
 	speedtest-go-bin
 	tmux
-	atuin
 	mc
 	fdupes
 	rdfind
 	atool
 	ouch
 	hexyl
-	broot
 	yazi
-	ast-grep
 	d2
-	lazygit
 	goreleaser
 	rustscan
-	onefetch
 	stylua
 	typescript-language-server
 	pulumi
@@ -256,7 +244,6 @@ AUR_INSTALL=(
 	luarocks
 	scdoc
 	topgrade
-	carapace-bin
 )
 
 # =============================================================================
@@ -368,12 +355,7 @@ ARCH_DEV=(
     python-pip
     python-pipx
     docparser
-    playwright
     azure-cli
-    azure-functions-core-tools-bin
-    google-cloud-cli
-    wrangler
-    aws-sso-cli-bin
 )
 
 # GUI applications. Portable across desktop environments.
