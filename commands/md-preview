@@ -46,11 +46,16 @@ OUT="$OUT_DIR/${TITLE%.*}.html"
   th, td { border: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding: .4em .7em; }
   blockquote { margin-left: 0; padding-left: 1rem; border-left: 3px solid color-mix(in srgb, currentColor 25%, transparent); }
   img { max-width: 100%; }
+  details.raw { margin-top: 3rem; }
+  details.raw summary { cursor: pointer; }
 </style>
 EOF
     cmark-gfm --extension table --extension strikethrough --extension autolink \
         --extension tasklist --extension footnotes --extension tagfilter \
         --unsafe "$SOURCE"
+    printf '<details class="raw">\n<summary>Raw markdown</summary>\n<pre><code>'
+    sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' "$SOURCE"
+    printf '</code></pre>\n</details>\n'
 } >"$OUT"
 
 xdg-open "$OUT"
