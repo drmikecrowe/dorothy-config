@@ -51,7 +51,6 @@ SETUP_UTILS=(
 	bash
 	zsh
 	fish
-	obs
 	1password
 	1password-cli
 	gpg
@@ -66,6 +65,7 @@ SETUP_UTILS=(
 	asciinema
 	yt-dlp
 	topgrade
+	neovim
 )
 
 # `setup-node` runs its own `npm install -g "${NPM_INSTALL[@]}"` pass. Leaving
@@ -194,7 +194,7 @@ UV_GLOBAL_TOOLS=(
 # =============================================================================
 # Only used on Arch/Manjaro, ignored on macOS
 AUR_INSTALL=(
-  agent-of-empiress
+	agent-of-empiress
 	jless
 	go-yq
 	xq
@@ -232,18 +232,12 @@ AUR_INSTALL=(
 	ydotool
 	ueberzugpp
 	glow
-	# absorbed from commands/setup-cli-tools, deleted 2026-09-21: every entry it
-	# declared resolved to a pacman or AUR package, and omarchy-update already
-	# upgrades both nightly. carapace-bin belongs here and not in a setup-util
-	# call: setup-util's AUR fallback runs yay under sudo, which yay refuses.
 	htop
 	git-spice-bin
 	aws-cli-v2
 	check-jsonschema
-	neovim
 	luarocks
 	scdoc
-	topgrade
 )
 
 # =============================================================================

@@ -7,7 +7,7 @@ __aws_sso_profile_complete() {
     local cur
     _get_comp_words_by_ref -n : cur
 
-    COMPREPLY=($(compgen -W '$(/usr/local/bin/aws-sso-cli $_args list --csv -P "Profile=$cur" Profile)' -- ""))
+    COMPREPLY=($(compgen -W '$(aws-sso-cli $_args list --csv -P "Profile=$cur" Profile)' -- ""))
 
     __ltrim_colon_completions "$cur"
 }
@@ -24,7 +24,7 @@ aws-sso-profile() {
         return 1
     fi
 
-    eval $(/usr/local/bin/aws-sso-cli $_args eval -p "$1")
+    eval $(aws-sso-cli $_args eval -p "$1")
     if [ "$AWS_SSO_PROFILE" != "$1" ]; then
         return 1
     fi
@@ -40,6 +40,6 @@ aws-sso-clear() {
 }
 
 complete -F __aws_sso_profile_complete aws-sso-profile
-complete -C /usr/local/bin/aws-sso-cli aws-sso
+complete -C aws-sso-cli aws-sso
 
 # END_AWS_SSO_CLI
