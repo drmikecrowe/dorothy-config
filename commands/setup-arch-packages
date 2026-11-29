@@ -159,6 +159,19 @@ function setup_arch_packages() (
 		return 1
 	fi
 
+	# Official-repo packages go through pacman first. yay aborts the whole
+	# transaction when any AUR fetch fails (e.g. aur.archlinux.org resetting
+	# connections), which would otherwise block repo packages like cronie.
+	local repo_pkgs=()
+	for pkg in "${missing[@]}"; do
+		if pacman -Si "$pkg" &>/dev/null; then
+			repo_pkgs+=("$pkg")
+		fi
+	done
+	if [[ ${#repo_pkgs[@]} -ne 0 ]]; then
+		eval-helper --elevate -- pacman -S --needed --noconfirm "${repo_pkgs[@]}" || :
+	fi
+
 	# `|| :` so that one package yay cannot build does not abort this function
 	# before the report below runs
 	yay -S --needed --noconfirm --diffmenu=false "${missing[@]}" || :

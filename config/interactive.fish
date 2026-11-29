@@ -73,8 +73,9 @@ for file in $DOROTHY/user/custom/*.fish
     end
 end
 
-# Machine-local config (secrets), then per-host config
-for file in $DOROTHY/user/config.local/interactive.fish $DOROTHY/user/config.local/interactive.(uname -n).fish
+# Per-host config. config.local/interactive.fish is not listed here because it
+# is the file that sources this one, and listing it would loop.
+for file in $DOROTHY/user/config.local/interactive.(uname -n).fish
     if test -f "$file"
         source "$file"
     end

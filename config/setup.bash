@@ -82,7 +82,6 @@ SETUP_GLOBAL_NPM_PACKAGES=(
     markdownlint-cli2
     json2yaml
     @google/gemini-cli
-    @himorishige/hatago-mcp-hub
     json-sort-cli
     opencode-ai
     @vtsls/language-server
@@ -90,7 +89,6 @@ SETUP_GLOBAL_NPM_PACKAGES=(
     playwriter
     csv2json
     npm
-    context-mode
     @socketsecurity/cli
     snyk
 )
@@ -194,7 +192,6 @@ UV_GLOBAL_TOOLS=(
 # =============================================================================
 # Only used on Arch/Manjaro, ignored on macOS
 AUR_INSTALL=(
-	agent-of-empiress
 	jless
 	go-yq
 	xq
@@ -223,6 +220,7 @@ AUR_INSTALL=(
 	hexyl
 	yazi
 	d2
+        herdr-app
 	goreleaser
 	rustscan
 	stylua
@@ -244,8 +242,8 @@ AUR_INSTALL=(
 # FLATPAK_INSTALL - Flatpak apps (Linux)
 # =============================================================================
 FLATPAK_INSTALL=(
-    us.zoom.Zoom
-    com.getpostman.Postman
+    # us.zoom.Zoom
+    # com.getpostman.Postman
     # com.jetbrains.IntelliJ-IDEA-Ultimate
     # com.spotify.Client
     # io.dbeaver.DBeaverCommunity
@@ -303,10 +301,9 @@ ARCH_SYSTEM=(
     tailscale
     wireless-regdb
     firewalld
-    gnome-keyring
+    cups
     yubikey-manager
     yubikey-personalization-gui
-    downgrade
     pacman-contrib
     pkgfile
     rebuild-detector
@@ -356,24 +353,15 @@ ARCH_DEV=(
 ARCH_APPS=(
     zen-browser-bin
     google-chrome
-    wezterm
     ghostty
     ghostty-terminfo
     ghostty-shell-integration
-    waveterm-bin
-    betterbird-bin
     discord
-    element-desktop
-    wavebox
     whatsapp-linux-desktop-bin
     libreoffice-fresh
     obsidian
-    anki
     zathura
     zathura-pdf-mupdf
-    wps-office
-    wps-office-fonts
-    prince-bin
     md-viewer-bin
     qmd
     vlc
@@ -382,7 +370,6 @@ ARCH_APPS=(
     avidemux-qt
     peek
     vokoscreen
-    kodi
     gimp
     filebot
     bcompare
@@ -394,11 +381,9 @@ ARCH_APPS=(
     flameshot
     dex
     adobe-source-sans-fonts
-    terminus-font
     ttf-firacode-nerd
     ttf-inconsolata
     ttf-indic-otf
-    x2goclient
     sqlitebrowser
     archivemount
     # renamed 2026-09-05: claude-desktop-bin no longer exists in the AUR
@@ -410,14 +395,12 @@ ARCH_APPS=(
     etckeeper
     dwarfs-bin
     gearlever
-    glogg
     onedrive-abraunegg
     gifsicle
     swftools
     trakt-cli-bin
     voxtype-bin
     way-displays
-    antigravity
 )
 
 # Virtual machines and containers.
@@ -427,7 +410,6 @@ ARCH_VIRT=(
     virt-viewer
     guestfs-tools
     fuse-overlayfs
-    nvidia-container-toolkit
 )
 
 # GTX 1050 Mobile (Pascal, GP107M). Installed by setup-driver-nvidia.
