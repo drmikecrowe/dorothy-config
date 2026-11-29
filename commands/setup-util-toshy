@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Dorothy Command: setup-util-toshy
+# Purpose: Install Toshy (macOS-style keyboard shortcuts via keyszer) from a
+# fresh clone, put your own config over the default one, and enable the services.
+#
+# Not part of setup-system: run it by hand.
+#
+# Your config lives in config.local/toshy/ (committed encrypted). Put your
+# toshy_config.py there, copied from the old machine's ~/.config/toshy. Without
+# it, the installer's default config stays in place.
+#
+# https://github.com/RedBearAK/Toshy
+
+set -euo pipefail
+
+DOROTHY="${DOROTHY:-$HOME/.local/share/dorothy}"
+REPO='https://github.com/RedBearAK/Toshy'
+SRC="${TOSHY_SRC:-$HOME/.cache/toshy-src}"
+CONFIG_SRC="$DOROTHY/user/config.local/toshy"
+CONFIG_DIR="$HOME/.config/toshy"
+
+echo "==> prerequisites"
+for cmd in git python3; do
+    command -v "$cmd" &>/dev/null || sudo pacman -S --needed --noconfirm "$([[ $cmd == python3 ]] && echo python || echo "$cmd")"
+done
+
+echo "==> fresh clone of Toshy"
+if [[ -d "$SRC" ]]; then
+    rm -r "$SRC"
+fi
+git clone --depth 1 "$REPO" "$SRC"
+
+# The installer installs native packages with sudo, writes the udev rule and
+# the user input group, and installs and starts its own user services.
+echo "==> installer"
+(cd "$SRC" && python3 ./setup_toshy.py install)
+
+echo "==> config"
+if [[ -f "$CONFIG_SRC/toshy_config.py" ]]; then
+    if [[ -f "$CONFIG_DIR/toshy_config.py" ]]; then
+        cp "$CONFIG_DIR/toshy_config.py" "$CONFIG_DIR/toshy_config.py.installer-default"
+    fi
+    for f in "$CONFIG_SRC"/*; do
+        [[ $f == */README.md ]] || cp -r "$f" "$CONFIG_DIR"/
+    done
+    echo "    copied $CONFIG_SRC to $CONFIG_DIR"
+else
+    echo "    no config in $CONFIG_SRC, keeping the installer default" >&2
+    echo "    copy your old toshy_config.py there and rerun" >&2
+fi
+
+echo "==> services"
+systemctl --user daemon-reload
+if [[ -x "$HOME/.local/bin/toshy-services-restart" ]]; then
+    "$HOME/.local/bin/toshy-services-restart"
+else
+    systemctl --user enable --now toshy-config.service toshy-session-monitor.service
+fi
+
+echo
+echo "==> verification"
+for unit in toshy-config.service toshy-session-monitor.service; do
+    printf '%s: %s / %s\n' "$unit" "$(systemctl --user is-enabled "$unit" 2>&1 || :)" "$(systemctl --user is-active "$unit" 2>&1 || :)"
+done
+echo "Log out and back in once so the input group and udev rule take effect."

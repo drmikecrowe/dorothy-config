@@ -1,1 +1,2 @@
 *.local/* filter=strongbox diff=strongbox
+*.local/** filter=strongbox diff=strongbox

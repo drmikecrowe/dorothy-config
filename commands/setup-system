@@ -21,7 +21,7 @@
 #                               removal (pacman -Qq matches their virtual
 #                               `provides`) and rebuilt the initramfs with
 #                               dracut, which is not installed here.
-#   setup-util-voxtype          omarchy provides voice-to-text; 1.6 GB model
+#   setup-util-voxtype          run by hand: installs voxtype, restores config, downloads the model
 
 function setup_system() (
 	source "$DOROTHY/sources/bash.bash"
