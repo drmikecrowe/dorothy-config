@@ -145,8 +145,13 @@ function setup_arch_packages() (
 	# Install
 	# yay covers both repo and AUR packages, and refuses to build as root.
 
+	# CachyOS ships yay in its own repo, but does not install it by default.
 	if ! command-exists yay; then
-		__print_error 'yay not found. Install an AUR helper first.'
+		__print_style --bold='Installing yay...'
+		eval-helper --elevate -- pacman -Sy --noconfirm --needed yay || :
+	fi
+	if ! command-exists yay; then
+		__print_error 'yay not found and could not be installed from the repos.'
 		return 1
 	fi
 	if [[ $EUID -eq 0 ]]; then
