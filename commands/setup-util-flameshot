@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Dorothy Command: setup-util-flameshot
+# Purpose: Flameshot as the screenshot tool, bound to Print Screen.
+#
+# Not part of setup-system: run it by hand. It installs Flameshot, autostarts
+# its tray daemon, and on KDE moves Print Screen from Spectacle to Flameshot.
+# Spectacle keeps Meta+Shift+S.
+
+set -euo pipefail
+
+APPS="$HOME/.local/share/applications"
+AUTOSTART="$HOME/.config/autostart/org.flameshot.Flameshot.desktop"
+SHORTCUT_APP="flameshot-gui.desktop"
+
+echo "==> packages"
+if pacman -Qq flameshot &>/dev/null; then
+    echo "    already installed"
+else
+    sudo pacman -S --needed --noconfirm flameshot
+fi
+
+echo "==> autostart"
+if [[ -f "$AUTOSTART" ]]; then
+    echo "    already present"
+else
+    mkdir -p "$(dirname "$AUTOSTART")"
+    cat >"$AUTOSTART" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Flameshot
+Comment=Screenshot tool
+Exec=/usr/bin/flameshot
+Icon=org.flameshot.Flameshot
+Terminal=false
+X-KDE-autostart-after=panel
+X-KDE-StartupNotify=false
+DESKTOP
+    echo "    wrote $AUTOSTART"
+fi
+
+if [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]]; then
+    # KWin only lets a program use its screenshot interface when a desktop file
+    # for that program declares it, so the shortcut's desktop file declares it too.
+    echo "==> KDE: shortcut launcher"
+    mkdir -p "$APPS"
+    if [[ ! -f "$APPS/$SHORTCUT_APP" ]]; then
+        cat >"$APPS/$SHORTCUT_APP" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Flameshot capture
+Exec=/usr/bin/flameshot gui
+Icon=org.flameshot.Flameshot
+Terminal=false
+NoDisplay=true
+X-KDE-DBUS-Restricted-Interfaces=org.kde.kwin.Screenshot,org.kde.KWin.ScreenShot2
+X-KDE-GlobalAccel-CommandShortcut=true
+DESKTOP
+        echo "    wrote $APPS/$SHORTCUT_APP"
+    else
+        echo "    already present"
+    fi
+
+    # Spectacle's launch action owns Print by default. Keep only Meta+Shift+S on it.
+    # 301989971 is Meta+Shift+S as a Qt key code. The change goes through the running
+    # shortcut daemon, because the daemon rewrites kglobalshortcutsrc when it exits.
+    echo "==> KDE: freeing Print from Spectacle"
+    gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.setForeignShortcut \
+        "['org.kde.spectacle.desktop','_launch','Spectacle','Spectacle']" '[301989971]' >/dev/null
+
+    # The shortcut daemon runs inside kwin_wayland and does not pick up new service
+    # shortcuts from kglobalshortcutsrc until the next login, so register this one
+    # through its D-Bus API. 16777225 is Qt's Key_Print, flags 6 are SetPresent and NoAutoloading.
+    echo "==> KDE: binding Print to Flameshot"
+    kbuildsycoca6 &>/dev/null || true
+    ACTION="['$SHORTCUT_APP','_launch','$SHORTCUT_APP','Flameshot capture']"
+    gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.doRegister "$ACTION" >/dev/null
+    gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.setShortcut "$ACTION" '[16777225]' 6 >/dev/null
+fi
+
+if ! pgrep -x flameshot &>/dev/null; then
+    echo "==> starting flameshot"
+    setsid flameshot &>/dev/null &
+fi
+
+echo
+echo "==> verification"
+pacman -Qq flameshot
+[[ -f "$AUTOSTART" ]] && echo "autostart: $AUTOSTART"
+pgrep -x flameshot &>/dev/null && echo "flameshot: running" || echo "flameshot: not running"

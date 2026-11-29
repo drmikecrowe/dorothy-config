@@ -126,7 +126,6 @@ FLATPAK_APPS=(
     # us.zoom.Zoom
     #     com.spotify.Client
     #     io.dbeaver.DBeaverCommunity
-    # com.getpostman.Postman
     #     com.discordapp.Discord
     #     org.signal.Signal
 )
@@ -243,7 +242,6 @@ AUR_INSTALL=(
 # =============================================================================
 FLATPAK_INSTALL=(
     # us.zoom.Zoom
-    # com.getpostman.Postman
     # com.jetbrains.IntelliJ-IDEA-Ultimate
     # com.spotify.Client
     # io.dbeaver.DBeaverCommunity
@@ -272,8 +270,6 @@ ARCH_SYSTEM=(
     hdparm
     hwinfo
     libva-utils
-    ntp
-    numlockx
     powertop
     smartmontools
     sof-firmware
@@ -291,8 +287,6 @@ ARCH_SYSTEM=(
     bind
     dnsmasq
     ethtool
-    inetutils
-    net-tools
     networkmanager
     networkmanager-openconnect
     networkmanager-openvpn
@@ -300,7 +294,6 @@ ARCH_SYSTEM=(
     openssh
     tailscale
     wireless-regdb
-    firewalld
     cups
     yubikey-manager
     yubikey-personalization-gui
@@ -339,6 +332,8 @@ ARCH_CLI=(
     wireshark-qt
     wtype
     nano
+    wl-clipboard
+    gtk4-layer-shell
 )
 
 # Cloud and API tooling. Check `mise registry` before adding here.
@@ -369,17 +364,14 @@ ARCH_APPS=(
     handbrake-cli
     avidemux-qt
     peek
-    vokoscreen
     gimp
     filebot
     bcompare
     visual-studio-code-bin
     yaak-beta-bin
     zed-preview-bin
-    ulauncher
     copyq
     flameshot
-    dex
     adobe-source-sans-fonts
     ttf-firacode-nerd
     ttf-inconsolata
@@ -396,11 +388,12 @@ ARCH_APPS=(
     dwarfs-bin
     gearlever
     onedrive-abraunegg
+    protonmail-bridge
+    thunderbird
     gifsicle
     swftools
     trakt-cli-bin
     voxtype-bin
-    way-displays
 )
 
 # Virtual machines and containers.
@@ -433,10 +426,8 @@ ARCH_OPTIONAL=(
 
 # Omarchy owns Hyprland. These are the gaps it leaves.
 ARCH_DESKTOP_HYPRLAND=(
-    gtk4-layer-shell
     way-displays
     libinput-tools
-    wl-clipboard
 )
 
 # COSMIC desktop (EndeavourOS).
@@ -479,13 +470,11 @@ ARCH_DESKTOP_PLASMA=(
     plasma-disks
     plasma-keyboard
     plasma-browser-integration
-    plasma-x11-session
     kdeplasma-addons
     powerdevil
     bluedevil
     kscreen
     kinfocenter
-    kgamma
     kwallet-pam
     kwayland-integration
     kde-cli-tools

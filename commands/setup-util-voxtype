@@ -53,6 +53,11 @@ else
     echo "==> $USER_NAME already in input group"
 fi
 
+# Text injection: wtype needs the wlroots virtual keyboard protocol, which KDE
+# and GNOME lack, so voxtype falls back to ydotool, which needs its daemon.
+echo "==> ydotool user service"
+systemctl --user enable --now ydotool.service || true
+
 # Never overwrite a live config: it may be newer than the saved copy.
 echo "==> config"
 if [[ -f "$CONFIG" ]]; then
@@ -68,6 +73,14 @@ elif [[ -f "$CONFIG_SRC" ]]; then
 else
     echo "    no config at $CONFIG or $CONFIG_SRC" >&2
     exit 1
+fi
+
+# Outside Hyprland nothing else binds a key, so turn on voxtype's built-in
+# push-to-talk (hold Right Alt). Only a disabled [hotkey] is changed.
+if [[ "${XDG_CURRENT_DESKTOP:-}" != *Hyprland* ]] &&
+    [[ -n "$(sed -n '/^\[hotkey\]/,/^\[[a-z]/{/^enabled = false/p}' "$CONFIG")" ]]; then
+    echo "==> hotkey: enabling built-in push-to-talk on RIGHTALT"
+    sed -i '/^\[hotkey\]/,/^\[[a-z]/{s/^enabled = false/enabled = true\nkey = "RIGHTALT"/}' "$CONFIG"
 fi
 
 # The model is whatever the config names: a bare name such as "small.en" lives
@@ -109,7 +122,6 @@ ExecStart=/usr/lib/voxtype/voxtype-vulkan daemon
 Restart=on-failure
 RestartSec=5
 Environment=XDG_RUNTIME_DIR=%t
-Environment=YDOTOOL_SOCKET=/tmp/.ydotool_socket
 
 [Install]
 WantedBy=graphical-session.target

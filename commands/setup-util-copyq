@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Dorothy Command: setup-util-copyq
+# Purpose: CopyQ as the only clipboard manager, started at login.
+#
+# Not part of setup-system: run it by hand. It installs CopyQ, autostarts it,
+# and on KDE turns off the built-in clipboard history (Klipper) so the two do
+# not fight over the clipboard. Your CopyQ config and history live in
+# ~/.config/copyq and are not touched.
+
+set -euo pipefail
+
+AUTOSTART="$HOME/.config/autostart/com.github.hluk.copyq.desktop"
+
+echo "==> packages"
+if pacman -Qq copyq &>/dev/null; then
+    echo "    already installed"
+else
+    sudo pacman -S --needed --noconfirm copyq
+fi
+
+# The packaged desktop file runs `copyq --start-server show`, which would pop the
+# window open at every login, so write a quiet autostart entry instead.
+echo "==> autostart"
+if [[ -f "$AUTOSTART" ]]; then
+    echo "    already present"
+else
+    mkdir -p "$(dirname "$AUTOSTART")"
+    cat >"$AUTOSTART" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=CopyQ
+Comment=Clipboard manager
+Exec=copyq --start-server
+Icon=copyq
+Terminal=false
+X-KDE-autostart-after=panel
+X-KDE-StartupNotify=false
+DESKTOP
+    echo "    wrote $AUTOSTART"
+fi
+
+# Klipper is the Clipboard entry in the system tray. Taking it out of the tray's
+# enabled entries stops it, which is the same as unticking it in the tray settings.
+if [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] && command -v qdbus6 &>/dev/null; then
+    echo "==> KDE: disabling the Klipper tray entry"
+    qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript '
+        for (const p of panels()) {
+            for (const w of p.widgets()) {
+                if (w.type !== "org.kde.plasma.systemtray") continue;
+                w.currentConfigGroup = ["General"];
+                const kept = String(w.readConfig("extraItems", "")).split(",")
+                    .filter(i => i && i !== "org.kde.plasma.clipboard");
+                w.writeConfig("extraItems", kept.join(","));
+            }
+        }' || echo "    could not reach plasmashell; untick Clipboard in the system tray settings by hand" >&2
+fi
+
+if ! pgrep -x copyq &>/dev/null; then
+    echo "==> starting copyq"
+    setsid copyq --start-server &>/dev/null &
+fi
+
+echo
+echo "==> verification"
+pacman -Qq copyq
+[[ -f "$AUTOSTART" ]] && echo "autostart: $AUTOSTART"
+pgrep -x copyq &>/dev/null && echo "copyq: running" || echo "copyq: not running"
+if qdbus6 2>/dev/null | grep -qx 'org.kde.klipper'; then
+    echo "klipper: still on the bus (it may need a plasmashell restart: kquitapp6 plasmashell; kstart plasmashell)"
+else
+    echo "klipper: off"
+fi
