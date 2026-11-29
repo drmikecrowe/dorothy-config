@@ -2,8 +2,10 @@
 # Dorothy Command: setup-pam-yubikey
 # Purpose: Yubikey U2F for local login.
 #
-# Scope is deliberately narrow: /etc/pam.d/system-local-login only, so the key
-# is used at the console login prompt and nowhere else.
+# Scope is deliberately narrow: /etc/pam.d/system-local-login (console login)
+# and /etc/pam.d/polkit-1 (graphical prompts such as 1Password unlock). The
+# polkit file is a full override of /usr/lib/pam.d/polkit-1, which only
+# includes system-auth and so never reaches the system-local-login rule.
 #
 # It used to be wider. The pyinfra bootstrap this replaced inserted a pam_u2f
 # line into /etc/pam.d/system-auth with `sed /pam_unix.so/i`, which matches
@@ -22,6 +24,8 @@ set -euo pipefail
 
 TARGET=/etc/pam.d/system-local-login
 U2F_LINE='auth      sufficient  pam_u2f.so interactive cue [cue_prompt=Tap your Yubikey] [prompt=Press Enter, then tap your Yubikey]'
+POLKIT=/etc/pam.d/polkit-1
+POLKIT_U2F_LINE='auth       sufficient   pam_u2f.so cue [cue_prompt=Tap your Yubikey]'
 KEYS="$HOME/.config/Yubico/u2f_keys"
 LEGACY=/shared/mcrowe/.config/Yubico/u2f_keys
 
@@ -140,6 +144,19 @@ else
     echo "    added (backup written)"
 fi
 
+# No `interactive` here: a graphical prompt cannot show "Press Enter".
+echo "==> $POLKIT"
+if sudo grep -q 'pam_u2f.so' "$POLKIT" 2>/dev/null; then
+    echo "    already configured"
+else
+    if [[ -e "$POLKIT" ]]; then
+        sudo cp "$POLKIT" "${POLKIT}.bak-$(date +%Y%m%d%H%M%S)"
+    fi
+    printf '#%%PAM-1.0\n\n%s\nauth       include      system-auth\naccount    include      system-auth\npassword   include      system-auth\nsession    include      system-auth\n' \
+        "$POLKIT_U2F_LINE" | sudo tee "$POLKIT" >/dev/null
+    echo "    written"
+fi
+
 # system-auth and sudo are checked, not written. A pam_u2f line in either is
 # almost certainly the old bootstrap's, reintroduced by something.
 echo "==> checking the paths this command deliberately does not manage"
@@ -154,5 +171,5 @@ done
 
 echo
 echo "==> verification"
-sudo grep -n 'pam_u2f' "$TARGET"
+sudo grep -n 'pam_u2f' "$TARGET" "$POLKIT"
 echo "    Open a second terminal and confirm login still works BEFORE logging out."
