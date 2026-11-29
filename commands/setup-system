@@ -2,6 +2,8 @@
 
 # Local override: extends Dorothy's core setup-system with user-specific steps.
 # Calls the core command as a subprocess (clean, no rename tricks).
+# Pass `--skip-core` (e.g. `setup-system install --skip-core`) to run only the
+# user extras.
 #
 # Absorbed the pyinfra bootstrap on 2026-09-02. These run on `install` only --
 # they are fresh-machine bootstrap steps, not part of a routine update:
@@ -24,16 +26,21 @@
 function setup_system() (
 	source "$DOROTHY/sources/bash.bash"
 
-	# Parse action before handing off
-	local action=''
+	# Parse action before handing off. `--skip-core` runs only the user extras
+	# below, so a failed or finished core run does not repeat.
+	local action='' skip_core='no' core_args=()
 	for arg in "$@"; do
 		case "$arg" in
+		--skip-core) skip_core='yes'; continue ;;
 		install | update | clean) action="$arg" ;;
 		esac
+		core_args+=("$arg")
 	done
 
 	# Run Dorothy core setup-system
-	bash "$DOROTHY/commands/setup-system" "$@"
+	if [[ $skip_core == 'no' ]]; then
+		bash "$DOROTHY/commands/setup-system" "${core_args[@]}"
+	fi
 
 	# =====================================
 	# User extras (install + update only)

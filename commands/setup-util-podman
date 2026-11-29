@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+
+# https://podman.io/docs/installation
+# https://wiki.archlinux.org/title/Podman
+# Replaces Docker: on Arch it removes the docker packages first, because
+# `podman-docker` (the `docker` CLI shim) conflicts with the `docker` package.
+
+function setup_util_podman() (
+	source "$DOROTHY/sources/bash.bash"
+	source "$(type -P eval-helper)"
+
+	# =====================================
+	# Arguments
+
+	function help {
+		cat <<-EOF >&2
+			ABOUT:
+			Sets up Podman, and removes Docker if it is installed.
+
+			USAGE:
+			setup-util-podman [--check|--install|--uninstall]
+		EOF
+		return 22
+	}
+
+	local item action='install'
+	while [[ $# -ne 0 ]]; do
+		item="$1"
+		shift
+		case "$item" in
+		'--help' | '-h') help ;;
+		'--check') action='check' ;;
+		'--install') action='install' ;;
+		'--uninstall') action='uninstall' ;;
+		'--action='*) action="${item#*=}" ;;
+		*) ;;
+		esac
+	done
+
+	local docker_services=('docker' 'docker.socket' 'containerd')
+	local docker_packages=('docker' 'docker-compose' 'docker-buildx')
+	local podman_packages=('podman' 'podman-compose' 'podman-docker')
+
+	# =====================================
+	# Actions
+
+	if [[ $action == 'check' ]]; then
+		__command_exists -- podman
+		return
+	fi
+
+	if ! is-system --arch; then
+		__print_style --error='setup-util-podman only supports Arch.'
+		return 1
+	fi
+
+	if [[ $action == 'uninstall' ]]; then
+		eval-helper --elevate -- pacman -Rs --noconfirm "${podman_packages[@]}" || :
+		return 0
+	fi
+
+	# Remove Docker first, `podman-docker` conflicts with it
+	if pacman -Qq docker >/dev/null 2>&1; then
+		__print_style --bold='Removing Docker...'
+		service-helper --disable --stop -- "${docker_services[@]}" || :
+		eval-helper --elevate -- pacman -Rs --noconfirm "${docker_packages[@]}" || :
+		service-helper --remove -- "${docker_services[@]}" || :
+	fi
+
+	__print_style --bold='Installing Podman...'
+	eval-helper --elevate -- pacman -Sy --noconfirm --needed "${podman_packages[@]}"
+
+	# Docker-compatible API socket for tools that talk to /var/run/docker.sock
+	systemctl --user enable --now podman.socket || :
+
+	__print_style --success='Podman installed.'
+	__print_style --notice='Verify with: ' --code='podman run --rm hello-world'
+)
+
+# fire if invoked standalone
+if [[ $0 == "${BASH_SOURCE[0]}" ]]; then
+	setup_util_podman "$@"
+fi

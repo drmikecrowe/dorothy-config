@@ -54,7 +54,7 @@ SETUP_UTILS=(
 	1password
 	1password-cli
 	gpg
-	docker
+	podman
 	flatpak
 	prettier
 	shfmt
@@ -421,7 +421,7 @@ ARCH_APPS=(
 )
 
 # Virtual machines and containers.
-# Dorothy's SETUP_UTILS also installs docker, and Omarchy ships it. Pick one.
+# Docker is replaced by podman (setup-util-podman removes docker).
 ARCH_VIRT=(
     virt-manager
     virt-viewer
@@ -547,5 +547,5 @@ DOROTHY_CONFIGURE_SHELLS=(
 	xonsh
 )
 DOROTHY_LOGIN_SHELLS=(
-	zsh
+	fish
 )
