@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 # Dorothy Command: setup-util-duplicati
-# Purpose: Duplicati backup daemon and its environment file.
+# Purpose: Duplicati backup server, run as a user unit.
+#
+# The packaged system service runs as user `duplicati` and cannot read ~, so it
+# is kept off and the server runs as mcrowe from a user unit instead. Both want
+# port 8200, so the system service must be disabled first. The backup job itself
+# is imported by hand from the exported file (the web UI at http://localhost:8200
+# or `duplicati-server-util import`), because it needs its passphrase.
 #
 # Migrated from the pyinfra bootstrap (system/apps_config.py) on 2026-09-02.
+# Changed from the system service to a user unit on 2026-11-29.
 
 set -euo pipefail
 
-ENV_FILE=/etc/default/duplicati
+UNIT="$HOME/.config/systemd/user/duplicati.service"
 
 echo "==> package"
 if ! pacman -Qq duplicati-beta-bin &>/dev/null; then
@@ -15,27 +22,40 @@ else
     echo "    already installed"
 fi
 
-echo "==> $ENV_FILE"
-DESIRED='AUTOUPDATER_Duplicati_SKIP_UPDATE=1
-DUPLICATI_HOME=/var/lib/duplicati
-DAEMON_OPTS="--webservice-port=8200"'
-
-if [[ -f "$ENV_FILE" ]] && [[ "$(cat "$ENV_FILE")" == "$DESIRED" ]]; then
-    echo "    already correct"
+echo "==> system service (must be off)"
+if systemctl is-enabled duplicati &>/dev/null || systemctl is-active duplicati &>/dev/null; then
+    sudo systemctl disable --now duplicati
 else
-    printf '%s\n' "$DESIRED" | sudo tee "$ENV_FILE" >/dev/null
-    echo "    written"
+    echo "    already off"
 fi
 
-echo "==> service"
-if systemctl is-enabled duplicati &>/dev/null; then
-    echo "    already enabled"
+echo "==> user unit"
+if [[ -f "$UNIT" ]]; then
+    echo "    already present"
 else
-    sudo systemctl enable --now duplicati
+    mkdir -p "$(dirname "$UNIT")"
+    cat >"$UNIT" <<'UNIT'
+[Unit]
+Description=Duplicati server (runs as the user, so it can read ~)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=AUTOUPDATER_Duplicati_SKIP_UPDATE=1
+ExecStart=/opt/duplicati/duplicati-server --webservice-port=8200 --webservice-interface=loopback --server-datafolder=%h/.config/Duplicati
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target
+UNIT
+    echo "    wrote $UNIT"
 fi
+systemctl --user daemon-reload
+systemctl --user enable --now duplicati.service
 
 echo
 echo "==> verification"
-systemctl is-enabled duplicati || true
-systemctl is-active duplicati || true
+echo "system: $(systemctl is-enabled duplicati 2>&1 || true)"
+echo "user:   $(systemctl --user is-enabled duplicati 2>&1 || true) / $(systemctl --user is-active duplicati 2>&1 || true)"
 echo "    web UI: http://localhost:8200"
