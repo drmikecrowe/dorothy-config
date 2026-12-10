@@ -30,6 +30,8 @@ load_env_file ~/.config/dorothy/config/environment.env
 
 # 1password variables
 # load_env_file ~/.config/dorothy/config.local/1password.env
+# Resolved values, written by `rebuild-1password-env`
+[ -f "$HOME/.local/state/dorothy/1password.env" ] && load_env_file "$HOME/.local/state/dorothy/1password.env"
 
 alias ..='cd ..'
 alias ...='cd ../..'

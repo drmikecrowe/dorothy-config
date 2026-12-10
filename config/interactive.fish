@@ -34,6 +34,8 @@ load_env_file "$DOROTHY/user/config/environment.env"
 
 # Load API keys from 1password.env
 load_env_file "$DOROTHY/user/config.local/1password.env"
+# Resolved values, written by `rebuild-1password-env`, override the op:// references
+load_env_file "$HOME/.local/state/dorothy/1password.env"
 
 # Directory navigation aliases
 alias .. 'cd ..'
