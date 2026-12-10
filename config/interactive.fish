@@ -45,7 +45,7 @@ alias ..... 'cd ../../../..'
 
 # Conditional eza/ls aliases
 if command -q eza
-    alias l 'eza -l --classify'
+    alias l 'eza -l --classify=auto'
     alias ll 'eza --long --header'
     alias l. 'eza --classify -ld .[a-zA-Z]*'
     alias ll. 'eza --classify -ld .[a-zA-Z]*'
