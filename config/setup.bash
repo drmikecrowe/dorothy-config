@@ -203,7 +203,7 @@ AUR_INSTALL=(
 	glances
 	trippy
 	rich-cli
-	neofetch
+	fastfetch
 	inxi
 	sysz
 	jwt-cli
@@ -390,6 +390,7 @@ ARCH_APPS=(
     onedrive-abraunegg
     protonmail-bridge
     thunderbird
+    teams-for-linux
     gifsicle
     swftools
     trakt-cli-bin
