@@ -1,35 +1,22 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
 # Dorothy Command: md-preview
-# Purpose: render a markdown file to HTML with cmark-gfm and open it in the browser
+# Purpose: render a markdown file with cmark-gfm, serve it on localhost, and open it in the browser.
+# The page reloads when the file changes (checked once a second).
+# The server exits a few seconds after the last tab showing the page closes.
 
-set -euo pipefail
+import html
+import os
+import subprocess
+import sys
+import threading
+import time
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-if (( $# != 1 )); then
-    echo "usage: md-preview <file.md>" >&2
-    exit 1
-fi
+GRACE = 5  # seconds with no open tab before exit; covers a page reload
+STARTUP = 30  # seconds to wait for the browser to open the first tab
 
-SOURCE="$1"
-if [[ ! -f $SOURCE ]]; then
-    echo "md-preview: no such file: $SOURCE" >&2
-    exit 1
-fi
-
-TITLE="$(basename "$SOURCE")"
-# the HTML lives in the cache dir, so relative images and links need a base
-BASE_DIR="$(cd "$(dirname "$SOURCE")" && pwd)"
-OUT_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/md-preview"
-mkdir -p "$OUT_DIR"
-OUT="$OUT_DIR/${TITLE%.*}.html"
-
-{
-    cat <<EOF
-<!doctype html>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>$TITLE</title>
-<base href="file://$BASE_DIR/">
-<style>
+CSS = """
   :root { color-scheme: light dark; }
   body {
     max-width: 48rem;
@@ -37,6 +24,22 @@ OUT="$OUT_DIR/${TITLE%.*}.html"
     padding: 0 1.5rem;
     font: 16px/1.6 system-ui, sans-serif;
   }
+  html.wide body { max-width: none; }
+  #controls { position: fixed; top: .75rem; right: .75rem; display: flex; gap: .4rem; }
+  #controls button {
+    font: 13px system-ui, sans-serif; padding: .3em .7em; cursor: pointer;
+    opacity: .6;
+  }
+  #controls button:hover { opacity: 1; }
+  #source { position: relative; }
+  #source pre { white-space: pre-wrap; }
+  #copy {
+    position: absolute; top: .5rem; right: .5rem;
+    display: flex; padding: .3em; cursor: pointer; opacity: .6;
+    background: none; border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 4px;
+    color: inherit;
+  }
+  #copy:hover { opacity: 1; }
   h1, h2 { border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); padding-bottom: .3em; }
   code, pre { font-family: ui-monospace, monospace; font-size: .9em; }
   pre { background: color-mix(in srgb, currentColor 8%, transparent); padding: 1rem; overflow-x: auto; border-radius: 6px; }
@@ -46,16 +49,185 @@ OUT="$OUT_DIR/${TITLE%.*}.html"
   th, td { border: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding: .4em .7em; }
   blockquote { margin-left: 0; padding-left: 1rem; border-left: 3px solid color-mix(in srgb, currentColor 25%, transparent); }
   img { max-width: 100%; }
-  details.raw { margin-top: 3rem; }
-  details.raw summary { cursor: pointer; }
-</style>
-EOF
-    cmark-gfm --extension table --extension strikethrough --extension autolink \
-        --extension tasklist --extension footnotes --extension tagfilter \
-        --unsafe "$SOURCE"
-    printf '<details class="raw">\n<summary>Raw markdown</summary>\n<pre><code>'
-    sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' "$SOURCE"
-    printf '</code></pre>\n</details>\n'
-} >"$OUT"
+"""
 
-xdg-open "$OUT"
+SVG = ('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+       'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{}</svg>')
+COPY_ICON = SVG.format('<rect x="9" y="9" width="13" height="13" rx="2"/>'
+                       '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>')
+CHECK_ICON = SVG.format('<polyline points="20 6 9 17 4 12"/>')
+
+SCRIPT = """
+  const CHECK_ICON = '""" + CHECK_ICON + """';
+  const root = document.documentElement;
+  const btn = document.getElementById('width-toggle');
+  const setWide = (on) => {
+    root.classList.toggle('wide', on);
+    btn.textContent = on ? 'Narrow' : 'Full width';
+    localStorage.setItem('md-preview-wide', on ? '1' : '0');
+  };
+  setWide(localStorage.getItem('md-preview-wide') === '1');
+  btn.addEventListener('click', () => setWide(!root.classList.contains('wide')));
+
+  // per tab, so a live reload keeps the current view
+  const srcBtn = document.getElementById('source-toggle');
+  const rendered = document.getElementById('rendered');
+  const source = document.getElementById('source');
+  const setSource = (on) => {
+    source.hidden = !on;
+    rendered.hidden = on;
+    srcBtn.textContent = on ? 'Rendered' : 'Source';
+    sessionStorage.setItem('md-preview-source', on ? '1' : '0');
+  };
+  setSource(sessionStorage.getItem('md-preview-source') === '1');
+  srcBtn.addEventListener('click', () => setSource(source.hidden));
+
+  const copyBtn = document.getElementById('copy');
+  const copyIcon = copyBtn.innerHTML;
+  copyBtn.addEventListener('click', async () => {
+    const ok = await navigator.clipboard.writeText(source.querySelector('code').textContent)
+      .then(() => true, () => false);
+    copyBtn.innerHTML = ok ? CHECK_ICON : 'Copy failed';
+    copyBtn.setAttribute('aria-label', ok ? 'Copied' : 'Copy failed');
+    setTimeout(() => {
+      copyBtn.innerHTML = copyIcon;
+      copyBtn.setAttribute('aria-label', 'Copy markdown');
+    }, 1500);
+  });
+
+  const y = sessionStorage.getItem('md-preview-scroll');
+  if (y !== null) { window.scrollTo(0, +y); sessionStorage.removeItem('md-preview-scroll'); }
+  new EventSource('/__events').onmessage = () => {
+    sessionStorage.setItem('md-preview-scroll', window.scrollY);
+    location.reload();
+  };
+"""
+
+
+def render(source):
+    body = subprocess.run(
+        ["cmark-gfm", "--extension", "table", "--extension", "strikethrough",
+         "--extension", "autolink", "--extension", "tasklist", "--extension", "footnotes",
+         "--extension", "tagfilter", "--unsafe", source],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    with open(source, encoding="utf-8", errors="replace") as f:
+        raw = html.escape(f.read())
+    title = html.escape(os.path.basename(source))
+    return (
+        "<!doctype html>\n<meta charset=\"utf-8\">\n"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+        f"<title>{title}</title>\n<style>{CSS}</style>\n"
+        "<div id=\"controls\">"
+        "<button id=\"source-toggle\" type=\"button\"></button>"
+        "<button id=\"width-toggle\" type=\"button\"></button></div>\n"
+        f"<main id=\"rendered\">\n{body}</main>\n"
+        "<div id=\"source\" hidden>"
+        f"<button id=\"copy\" type=\"button\" title=\"Copy markdown\" aria-label=\"Copy markdown\">{COPY_ICON}</button>"
+        f"<pre><code>{raw}</code></pre></div>\n"
+        f"<script>{SCRIPT}</script>\n"
+    )
+
+
+def mtime(source):
+    try:
+        return os.stat(source).st_mtime_ns
+    except FileNotFoundError:
+        return None  # editors that save by rename leave a short gap
+
+
+class State:
+    lock = threading.Lock()
+    clients = 0
+    last_client = time.monotonic() + STARTUP - GRACE
+
+
+class Handler(SimpleHTTPRequestHandler):
+    # The page is served at /; every other path is a file in the markdown file's folder,
+    # so relative images and links work.
+    def __init__(self, *args, source, **kwargs):
+        self.source = source
+        super().__init__(*args, **kwargs)
+
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        if self.path == "/":
+            self.send_page()
+        elif self.path == "/__events":
+            self.send_events()
+        else:
+            super().do_GET()
+
+    def send_page(self):
+        try:
+            data = render(self.source).encode()
+        except (OSError, subprocess.CalledProcessError) as e:
+            self.send_error(500, f"md-preview: cannot render: {e}")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def send_events(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        with State.lock:
+            State.clients += 1
+        try:
+            seen = mtime(self.source)
+            while True:
+                time.sleep(1)
+                now = mtime(self.source)
+                if now is not None and now != seen:
+                    seen = now
+                    self.wfile.write(b"data: reload\n\n")
+                else:
+                    self.wfile.write(b": ping\n\n")  # a closed tab makes this write fail
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        finally:
+            with State.lock:
+                State.clients -= 1
+                State.last_client = time.monotonic()
+
+
+def watchdog(server):
+    while True:
+        time.sleep(1)
+        with State.lock:
+            idle = State.clients == 0 and time.monotonic() - State.last_client > GRACE
+        if idle:
+            server.shutdown()
+            return
+
+
+def main():
+    if len(sys.argv) != 2:
+        print("usage: md-preview <file.md>", file=sys.stderr)
+        sys.exit(1)
+    source = os.path.abspath(sys.argv[1])
+    if not os.path.isfile(source):
+        print(f"md-preview: no such file: {sys.argv[1]}", file=sys.stderr)
+        sys.exit(1)
+
+    handler = partial(Handler, source=source, directory=os.path.dirname(source))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server.daemon_threads = True
+    url = f"http://127.0.0.1:{server.server_address[1]}/"
+    print(f"md-preview: serving {source} at {url}", file=sys.stderr)
+
+    threading.Thread(target=watchdog, args=(server,), daemon=True).start()
+    subprocess.Popen(["xdg-open", url])
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
