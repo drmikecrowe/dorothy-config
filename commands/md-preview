@@ -6,6 +6,7 @@
 
 import html
 import os
+import pathlib
 import subprocess
 import sys
 import threading
@@ -82,6 +83,13 @@ SCRIPT = """
   setSource(sessionStorage.getItem('md-preview-source') === '1');
   srcBtn.addEventListener('click', () => setSource(source.hidden));
 
+  const linkBtn = document.getElementById('copy-link');
+  linkBtn.addEventListener('click', async () => {
+    const ok = await navigator.clipboard.writeText(linkBtn.dataset.url).then(() => true, () => false);
+    linkBtn.textContent = ok ? 'Copied' : 'Copy failed';
+    setTimeout(() => { linkBtn.textContent = 'Copy link'; }, 1500);
+  });
+
   const copyBtn = document.getElementById('copy');
   const copyIcon = copyBtn.innerHTML;
   copyBtn.addEventListener('click', async () => {
@@ -119,6 +127,7 @@ def render(source):
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
         f"<title>{title}</title>\n<style>{CSS}</style>\n"
         "<div id=\"controls\">"
+        f"<button id=\"copy-link\" type=\"button\" data-url=\"{html.escape(pathlib.Path(source).as_uri())}\">Copy link</button>"
         "<button id=\"source-toggle\" type=\"button\"></button>"
         "<button id=\"width-toggle\" type=\"button\"></button></div>\n"
         f"<main id=\"rendered\">\n{body}</main>\n"
